@@ -13,14 +13,13 @@ LOBSTER order-book files you are licensed for; real-data results stay on your ma
 
 *The viz on synthetic data, replayed at about 34× simulated time. Bids are teal, asks coral, and the white line
 is the mid. The arrow is the model's out-of-sample prediction for the next 10 events; it flashes ✓/✗ once the
-outcome is known. The occasional long sideways jump of the mid line is a simulator artefact, explained under
-[Known limitation](#known-limitation-reservoir-jumps-in-the-synthetic-book). See [Visualization](#visualization).*
+outcome is known. See [Visualization](#visualization).*
 
 ## Status
 
 | Stage | Status |
 |---|---|
-| `sim/` Hawkes simulator (Ogata thinning) + L2 order book | done (see known limitation) |
+| `sim/` Hawkes simulator (Ogata thinning) + L2 order book | done |
 | `model/hawkes_fit.py` MLE (constant or piecewise-constant baseline) + time-rescaling GoF | done |
 | `model/predict.py` walk-forward mid-price direction predictor | done |
 | `model/lobster.py`, `model/compare.py`, `model/leakage_check.py` real-data pipeline | done; outputs private |
@@ -46,23 +45,27 @@ intensity is an exact upper bound until the next candidate.
 
 **Order book.** Integer tick grid with aggregate volume per level. Limit orders land *k* ~ Geometric ticks behind the
 opposite touch. Market orders walk the book. Cancels remove a random fraction of a visible level, chosen in
-proportion to its volume, which makes depth mean-revert. Beyond the 40-tick window a liquidity reservoir is
-assumed, so the spread is capped at 40 ticks. Snapshots of 40 levels per side are recorded every *N* events.
+proportion to its volume, which makes depth mean-revert. A side counts as **empty** when no volume is left within
+4 ticks of the opposite best. It is then refilled with the default depth 1–3 ticks (uniform) from the opposite
+best, so the spread never exceeds 4 ticks. Snapshots of 40 levels per side are recorded every *N* events.
 
-### Known limitation: reservoir jumps in the synthetic book
+### Empty-side refill (fixed simulator artefact)
 
-The reservoir and the limit-order placement rule interact badly. When one side empties, its touch snaps to 40 ticks
-from the opposite touch. The next limit order on that side is placed relative to the *opposite* touch, so it can
-land right next to it, and the mid jumps by up to about 20 ticks. This can repeat several times in a row.
-Measured on the 140k-event simulation used below:
+An earlier version refilled an emptied side at a 40-tick "liquidity reservoir". The next limit order, placed
+relative to the opposite touch, then teleported the price, sometimes several times in a row. Refilling at the
+40-tick edge but 1–3 ticks from the opposite best was not enough on its own (moves > 1 tick were still 60% of
+mid movement), because the book is thin away from the touch. Defining "empty" as "no volume within 4 ticks" fixes
+it. Mid jump sizes on the 140k-event simulation used below (T = 40,000 s, seed 1), old rule vs current rule:
 
-- 1.8% of events move the mid by more than 5 ticks (max 19.5).
-- Those jumps account for **66% of all absolute mid movement**.
-- The spread sits at the 40-tick cap 1.3% of the time.
+| \|Δmid\| per event (ticks) | share of mid moves, before | after | share of total \|Δmid\|, before | after |
+|---|---|---|---|---|
+| 0.5 | 0.471 | 0.677 | 0.085 | 0.486 |
+| 1 | 0.189 | 0.254 | 0.068 | 0.365 |
+| 1.5–2 | 0.140 | 0.069 | 0.084 | 0.149 |
+| 2.5–5 | 0.085 | 0.000 | 0.099 | 0.000 |
+| > 5 | 0.115 | 0.000 | 0.664 | 0.000 |
 
-The synthetic predictor results below are therefore partly about predicting these artefact jumps, which is one
-reason the spread feature dominates move detection. A fix (placing limit orders relative to the own-side touch,
-or refilling several reservoir levels) would change every synthetic number here; it is the next planned change.
+After: mid moves on 0.124 of events (before 0.159); largest move 1.5 ticks (before 19.5); moves > 1 tick are 14.9% of total |Δmid| (before 84.7%); mean spread 1.37 ticks (before 2.22), P(spread = 1) 0.744, P(spread ≥ 3) 0.093, max spread 4 (before 40).
 
 ## Estimation
 
@@ -128,32 +131,38 @@ Class balance (share of test samples): "flat" dominates at short horizons.
 
 | horizon *k* | down | flat | up |
 |---|---|---|---|
-| 5 | 0.196 ± 0.012 | 0.611 ± 0.016 | 0.194 ± 0.009 |
-| 10 | 0.252 ± 0.014 | 0.501 ± 0.016 | 0.247 ± 0.009 |
-| 20 | 0.307 ± 0.019 | 0.387 ± 0.019 | 0.306 ± 0.012 |
+| 5 | 0.171 ± 0.008 | 0.662 ± 0.011 | 0.167 ± 0.007 |
+| 10 | 0.225 ± 0.011 | 0.556 ± 0.009 | 0.219 ± 0.007 |
+| 20 | 0.281 ± 0.013 | 0.443 ± 0.011 | 0.276 ± 0.015 |
 
 *k* = 10 events (140k events, 45,856 samples):
 
 | features | model | accuracy | macro-F1 | move AUC | direction AUC |
 |---|---|---|---|---|---|
-| — | majority class | 0.501 ± 0.016 | 0.223 ± 0.005 | 0.500 ± 0.000 | 0.500 ± 0.000 |
-| QI only | logistic | 0.303 ± 0.010 | 0.291 ± 0.007 | 0.513 ± 0.009 | **0.603 ± 0.007** |
-| QI only | GBM | 0.378 ± 0.012 | 0.373 ± 0.009 | 0.564 ± 0.007 | 0.585 ± 0.010 |
-| QI + Hawkes | logistic | 0.502 ± 0.008 | 0.444 ± 0.002 | 0.671 ± 0.008 | 0.597 ± 0.006 |
-| Book | logistic | 0.608 ± 0.015 | 0.496 ± 0.006 | 0.750 ± 0.011 | 0.587 ± 0.006 |
-| Book + Hawkes | logistic | 0.586 ± 0.011 | **0.498 ± 0.005** | **0.766 ± 0.009** | 0.587 ± 0.005 |
-| Book + Hawkes | GBM | 0.565 ± 0.025 | 0.488 ± 0.012 | 0.765 ± 0.009 | 0.578 ± 0.014 |
+| — | majority class | 0.556 ± 0.009 | 0.238 ± 0.003 | 0.500 ± 0.000 | 0.500 ± 0.000 |
+| QI only | logistic | 0.273 ± 0.006 | 0.268 ± 0.004 | 0.507 ± 0.014 | **0.589 ± 0.013** |
+| QI only | GBM | 0.349 ± 0.014 | 0.344 ± 0.012 | 0.541 ± 0.013 | 0.574 ± 0.011 |
+| QI + Hawkes | logistic | 0.491 ± 0.009 | 0.426 ± 0.005 | 0.648 ± 0.010 | 0.582 ± 0.014 |
+| Book | logistic | 0.628 ± 0.009 | 0.478 ± 0.002 | 0.725 ± 0.007 | 0.572 ± 0.012 |
+| Book | GBM | 0.569 ± 0.015 | 0.471 ± 0.003 | 0.734 ± 0.006 | 0.574 ± 0.011 |
+| Book + Hawkes | logistic | 0.617 ± 0.014 | **0.480 ± 0.005** | **0.742 ± 0.007** | 0.573 ± 0.012 |
+| Book + Hawkes | GBM | 0.581 ± 0.013 | **0.480 ± 0.004** | **0.742 ± 0.008** | 0.581 ± 0.012 |
+
+Horizon sweep, macro-F1: majority 0.265 / 0.238 / 0.205, Book + Hawkes GBM 0.494 / 0.480 / 0.443 at *k* = 5 / 10 / 20.
+Full tables: `results/synthetic/predict_table.md`.
 
 ![synthetic confusion matrices](docs/figures/synthetic_confusion.png)
 ![synthetic grouped permutation importance](docs/figures/synthetic_importance.png)
 
 **What the model learns beyond queue imbalance (synthetic).**
-- **Everything beyond QI is about *whether* the mid moves, not *which way*.** Move AUC climbs from 0.51 to 0.77.
-  Direction AUC does not improve: QI alone in a logistic regression (0.603) is as good as any richer model.
-- **Spread carries most of the move signal.** A wide spread is about to be closed by a limit order inside it,
-  which moves the mid. Part of this is the reservoir artefact above.
-- **Fitted Hawkes intensities add a little move detection and no direction signal.** Adding them to the book
-  features changes direction AUC by −0.001 (logistic, per-fold differences within ±0.002).
+- **Almost everything beyond QI is about *whether* the mid moves, not *which way*.** Move AUC climbs from 0.51 to
+  0.74. Direction AUC does not: QI alone in a logistic regression (0.589) is as good as any richer model.
+- **Spread carries most of the move signal.** A spread wider than one tick is about to be closed by a limit order
+  inside it, which moves the mid. Shuffling spread costs 0.18 move AUC.
+- **Fitted Hawkes intensities add a little, mostly to move detection.** Adding them to the book features raises
+  move AUC by +0.017 (logistic) and +0.008 (GBM), positive in all 5 folds. For direction the gain is +0.008 for GBM
+  (positive in all 5 folds, but small) and +0.001 for logistic regression (noise). So there is a weak nonlinear
+  direction signal in the intensities.
 - This is a property of the simulator. Its book reacts to order flow, but the flow does not react to the book.
 
 ## Real data: LOBSTER (bring your own licence)

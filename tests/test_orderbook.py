@@ -31,11 +31,29 @@ def test_cancel_removes_volume_and_moves_touch():
     assert b.bid.sum() == total - 10
 
 
-def test_touch_never_falls_beyond_window():
-    b = small_book()
+def test_emptied_side_refills_near_opposite_best():
+    """Wiping out the bid side never opens a gap: the bid is refilled 1-3 ticks below the ask."""
+    b = small_book(empty_window=4)
     for _ in range(50):
-        b.cancel(0, 0.999, 1.0)
-        assert b.spread <= b.cfg.n_levels
+        b.cancel(0, 0.999, 1.0)                       # remove the whole best-bid level each time
+        assert 1 <= b.spread <= 4
+    assert b.refills > 0
+    b.bid[:] = 0                                      # the entire bid side disappears
+    b.bid[b.bb] = 1
+    b.cancel(0, 0.999, 1.0)
+    lo, hi = b.cfg.refill_ticks
+    assert lo <= b.spread <= hi and b.bid[b.bb] == b.cfg.init_depth
+
+
+def test_multi_tick_mid_jumps_are_rare():
+    """Moves of more than one tick are a small share of total mid movement (was ~85% with the old reservoir)."""
+    from sim.run import mid_jump_table
+    sim = simulate_lob(T=3000.0, seed=11, config=BookConfig(burn_in_events=500))
+    dm = np.abs(np.diff((sim.ev["bid"] + sim.ev["ask"]) / 2))
+    moves = dm[dm > 0]
+    assert moves[moves > 1].sum() / moves.sum() < 0.25
+    assert dm.max() <= 2.0
+    assert mid_jump_table(sim.ev)[-1][2] == 0.0      # no jumps > 5 ticks at all
 
 
 def test_simulation_invariants(tmp_path):

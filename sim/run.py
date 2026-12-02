@@ -14,6 +14,32 @@ from sim.hawkes import EVENT_TYPES
 from sim.orderbook import BookConfig, LOBSimulation, simulate_lob
 
 
+JUMP_BINS = ((0.5, 0.5), (1.0, 1.0), (1.5, 2.0), (2.5, 5.0), (5.5, np.inf))
+
+
+def mid_jump_table(ev: dict) -> list[tuple[str, float, float]]:
+    """Per-event |Δmid| (ticks) among events that move the mid.
+
+    Returns (bin label, share of mid moves, share of total |Δmid|) per bin.
+    """
+    dm = np.abs(np.diff((ev["bid"] + ev["ask"]) / 2.0))
+    dm = dm[dm > 0]
+    out = []
+    for lo, hi in JUMP_BINS:
+        m = (dm >= lo) & (dm <= hi)
+        label = f"{lo:g}" if lo == hi else (f"> 5" if np.isinf(hi) else f"{lo:g}–{hi:g}")
+        out.append((label, float(m.mean()), float(dm[m].sum() / dm.sum())))
+    return out
+
+
+def mid_jump_report(ev: dict) -> str:
+    dm = np.abs(np.diff((ev["bid"] + ev["ask"]) / 2.0))
+    lines = [f"mid moves on {np.mean(dm > 0):.3f} of events; max |Δmid| {dm.max():g} ticks",
+             f"{'|Δmid| (ticks)':<16}{'share of moves':>16}{'share of |Δmid|':>17}"]
+    lines += [f"{lab:<16}{a:>16.3f}{b:>17.3f}" for lab, a, b in mid_jump_table(ev)]
+    return "\n".join(lines)
+
+
 def summarize(sim: LOBSimulation) -> str:
     ev, sn = sim.ev, sim.snap
     mid = 0.5 * (ev["bid"] + ev["ask"])

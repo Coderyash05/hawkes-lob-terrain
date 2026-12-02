@@ -36,6 +36,8 @@ class BookConfig:
     size_log_sigma: float = 0.7
     mo_size_mult: float = 1.6       # market orders are larger than limit orders
     cancel_frac: tuple[float, float] = (0.2, 0.8)
+    refill_ticks: tuple[int, int] = (1, 3)   # an emptied side is refilled this far from the opposite best
+    empty_window: int = 4           # a side counts as empty if no volume within this many ticks of the opposite best
     snapshot_every: int = 10
     burn_in_events: int = 2000      # events applied before recording starts
 
@@ -43,8 +45,11 @@ class BookConfig:
 class OrderBook:
     """Aggregate-volume book on an integer tick grid."""
 
-    def __init__(self, cfg: BookConfig, start_tick: int = 10_000):
+    def __init__(self, cfg: BookConfig, start_tick: int = 10_000,
+                 rng: np.random.Generator | int | None = None):
         self.cfg = cfg
+        self.rng = np.random.default_rng(rng)
+        self.refills = 0                     # how often a side emptied and was refilled
         g = cfg.grid_size
         self.bid = np.zeros(g, dtype=np.int64)
         self.ask = np.zeros(g, dtype=np.int64)
@@ -129,22 +134,29 @@ class OrderBook:
     def _settle_touch(self, side: int) -> None:
         """Move the bid (side 0) / ask (side 1) touch past emptied levels.
 
-        Liquidity reservoir: a level more than ``n_levels`` ticks away from the
-        opposite touch is outside anyone's view and is assumed to hold the
-        default depth, so the touch never falls through an arbitrarily deep gap
-        (which would otherwise open after fast one-sided moves).
+        Empty side: if no volume is left within ``n_levels`` ticks of the
+        opposite touch, the side is refilled with the default depth k ticks from
+        the opposite best, k ~ U{refill_ticks}. (An earlier version refilled at
+        the 40-tick edge; the next limit order -- placed relative to the opposite
+        touch -- then teleported the price, and those jumps made up two thirds of
+        all mid movement.)
         """
-        L, d = self.cfg.n_levels, self.cfg.init_depth
+        L, d = min(self.cfg.empty_window, self.cfg.n_levels), self.cfg.init_depth
+        lo, hi = self.cfg.refill_ticks
         if side == 0:
             while self.bid[self.bb] == 0:
                 if self.bb <= self.ba - L:
+                    self.bb = self.ba - int(self.rng.integers(lo, hi + 1))
                     self.bid[self.bb] = d
+                    self.refills += 1
                     break
                 self.bb -= 1
         else:
             while self.ask[self.ba] == 0:
                 if self.ba >= self.bb + L:
+                    self.ba = self.bb + int(self.rng.integers(lo, hi + 1))
                     self.ask[self.ba] = d
+                    self.refills += 1
                     break
                 self.ba += 1
 
@@ -225,7 +237,7 @@ def simulate_lob(params: HawkesParams | None = None, T: float = 3600.0, seed: in
     u_level = rng.random(n)
     fracs = rng.uniform(*cfg.cancel_frac, n)
 
-    book = OrderBook(cfg)
+    book = OrderBook(cfg, rng=rng)     # all per-event draws above are already taken
     n_rec = max(n - cfg.burn_in_events, 0)
     L = cfg.n_levels
     ev = {
