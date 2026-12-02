@@ -67,6 +67,20 @@ it. Mid jump sizes on the 140k-event simulation used below (T = 40,000 s, seed 1
 
 After: mid moves on 0.124 of events (before 0.159); largest move 1.5 ticks (before 19.5); moves > 1 tick are 14.9% of total |Δmid| (before 84.7%); mean spread 1.37 ticks (before 2.22), P(spread = 1) 0.744, P(spread ≥ 3) 0.093, max spread 4 (before 40).
 
+**Independent check on another seed** (`python -m sim.run --T 20000 --seed 0`, 68,199 recorded events; the
+window rule was chosen on seed 1). The mid moves on 12.2% of events, the largest move is 1.5 ticks, and the
+spread is 1 tick 75% of the time with a max of 4.
+
+| \|Δmid\| per event (ticks) | share of mid moves | share of total \|Δmid\| |
+|---|---|---|
+| 0.5 | 0.681 | 0.489 |
+| 1 | 0.246 | 0.353 |
+| 1.5–2 | 0.073 | 0.158 |
+| 2.5–5 | 0 | 0 |
+| > 5 | 0 | 0 |
+
+Moves > 1 tick are 15.8% of total \|Δmid\|, against 14.9% on seed 1.
+
 ## Estimation
 
 The log-likelihood separates by target type:

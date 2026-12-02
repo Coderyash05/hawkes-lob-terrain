@@ -55,6 +55,7 @@ def summarize(sim: LOBSimulation) -> str:
         f"queue at touch: bid {ev['bid_sz'].mean():.1f}, ask {ev['ask_sz'].mean():.1f}",
         "mean depth by level (bid, first 10): " + " ".join(f"{x:.1f}" for x in sn["bid_depth"].mean(0)[:10]),
         "mean depth by level (bid, last 5):   " + " ".join(f"{x:.1f}" for x in sn["bid_depth"].mean(0)[-5:]),
+        mid_jump_report(ev),
     ]
     return "\n".join(lines)
 
