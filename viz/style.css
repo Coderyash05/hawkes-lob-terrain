@@ -83,3 +83,14 @@ html, body { margin: 0; height: 100%; background: var(--surface); color: var(--t
 .lam .bar i { display: block; height: 100%; width: 0; border-radius: 0 4px 4px 0; }
 .lam canvas { grid-column: 1 / -1; width: 100%; height: 16px; }
 .foot p { margin: 4px 0; }
+
+/* Narrow frames (phones, embeds): 3D view on top, panel below, controls wrap */
+@media (max-width: 760px) {
+  #app { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 42%); }
+  #panel { border-left: 0; border-top: 1px solid var(--line); }
+  #banner h1 { font-size: 14px; }
+  .axes-note { display: none; }
+  #controls { flex-wrap: wrap; gap: 6px 8px; left: 6px; right: 6px; bottom: 6px; padding: 6px 8px; }
+  #scrub { flex-basis: 100%; order: 10; }
+  #realtime { display: none; }
+}
