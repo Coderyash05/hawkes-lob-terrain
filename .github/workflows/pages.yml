@@ -1,0 +1,45 @@
+# Deploys the Three.js viz (synthetic demo data only) to GitHub Pages.
+# Only the page files are published -- never viz/data/ (local LOBSTER-derived data, git-ignored anyway)
+# and not viz/tools/ (recording scripts).
+name: Deploy viz to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "viz/index.html"
+      - "viz/main.js"
+      - "viz/style.css"
+      - "viz/demo/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble site
+        run: |
+          mkdir -p _site/demo
+          cp viz/index.html viz/main.js viz/style.css _site/
+          cp viz/demo/synthetic.json _site/demo/
+          ls -R _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

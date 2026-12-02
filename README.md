@@ -6,6 +6,8 @@ recovers the generating parameters, a leakage-controlled mid-price direction pre
 LOBSTER order-book files you are licensed for; real-data results stay on your machine (see
 [Real data](#real-data-lobster-bring-your-own-licence)).
 
+**Live demo:** <https://coderyash05.github.io/hawkes-lob-terrain/> (the viz on synthetic data; drag to orbit).
+
 > **Data.** Everything published in this repository (numbers, figures, the GIF, the viz demo) comes from
 > the **synthetic** simulator in `sim/`. None of it is observed market data.
 
@@ -219,6 +221,9 @@ All outputs land in `private/` or `viz/data/`. `python -I` keeps the interpreter
 the data folders.
 
 ## Visualization
+
+Live: <https://coderyash05.github.io/hawkes-lob-terrain/>, deployed by `.github/workflows/pages.yml` on every push
+that touches the page or the demo data. Only `index.html`, `main.js`, `style.css` and `demo/` are published.
 
 `viz/` is a static Three.js page (no build step; Three.js 0.170 from a CDN import map). By default it replays the
 **synthetic** book from `viz/demo/synthetic.json`, which is committed (0.4 MB). If you've exported real tickers
