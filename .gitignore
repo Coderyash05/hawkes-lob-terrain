@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+/data/
+*.npz
+node_modules/
+
+# real-data (LOBSTER) inputs and everything derived from them -- licence: no redistribution/publication
+/private/
+viz/data/

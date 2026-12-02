@@ -1,0 +1,14 @@
+[project]
+name = "hawkes-lob-terrain"
+version = "0.1.0"
+description = "Hawkes-driven synthetic limit order book, Hawkes MLE, mid-price predictor and a 3D terrain viz"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "scipy>=1.11", "pandas>=2.0", "scikit-learn>=1.3", "matplotlib>=3.8"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+deep = ["torch>=2.1"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

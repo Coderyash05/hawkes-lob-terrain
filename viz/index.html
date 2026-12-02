@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hawkes LOB Terrain — out-of-sample predictions</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <main id="stage">
+      <canvas id="scene"></canvas>
+
+      <header id="banner">
+        <h1><span id="title-ticker">Synthetic</span> limit order book · <span id="title-date">simulated</span></h1>
+        <div class="badges">
+          <span class="badge real" id="badge-data">SYNTHETIC DATA · Hawkes-driven simulator</span>
+          <span class="badge oos">OUT-OF-SAMPLE predictions · walk-forward test folds</span>
+        </div>
+        <p class="axes-note">x = price (right is higher) · depth = height (√ scale) · time recedes into the distance ·
+          <span class="sw bid"></span>bids <span class="sw ask"></span>asks <span class="sw mid"></span>mid</p>
+      </header>
+
+      <div id="loading">Loading…</div>
+
+      <footer id="controls">
+        <button id="play" title="Play / pause (space)" aria-label="Play or pause">▶</button>
+        <label class="speed">speed
+          <select id="speed" aria-label="Playback speed">
+            <option value="1">1 frame/s</option>
+            <option value="2">2 frames/s</option>
+            <option value="4" selected>4 frames/s</option>
+            <option value="8">8 frames/s</option>
+            <option value="16">16 frames/s</option>
+          </select>
+        </label>
+        <span id="realtime" class="muted"></span>
+        <input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Scrub through time" />
+        <span id="clock" class="mono">--:--:--</span>
+        <div class="toggle" id="stocks" role="group" aria-label="Dataset"></div>
+        <button id="reset" title="Reset camera">reset view</button>
+      </footer>
+    </main>
+
+    <aside id="panel">
+      <section>
+        <div class="row big"><span class="mono" id="p-clock">--:--:--</span></div>
+        <div class="row"><span class="muted">mid</span><span class="mono" id="p-mid">–</span></div>
+        <div class="row"><span class="muted">spread</span><span class="mono" id="p-spread">–</span></div>
+      </section>
+
+      <section>
+        <h2>Prediction <span class="muted small" id="p-label-def">next 10 events</span></h2>
+        <div id="p-train" class="note hidden">Training window: no out-of-sample prediction for this period.</div>
+        <div id="p-pred">
+          <div class="prob"><span>down</span><div class="bar"><i id="pb-0"></i></div><span class="mono" id="pv-0">–</span></div>
+          <div class="prob"><span>flat</span><div class="bar"><i id="pb-1"></i></div><span class="mono" id="pv-1">–</span></div>
+          <div class="prob"><span>up</span><div class="bar"><i id="pb-2"></i></div><span class="mono" id="pv-2">–</span></div>
+          <div class="row"><span class="muted">predicted → actual</span><span id="p-outcome" class="mono">–</span></div>
+          <div id="p-verdict" class="verdict">&nbsp;</div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Rolling hit rate <span class="muted small">last 100 predictions</span></h2>
+        <div class="row"><span>model</span><span class="mono strong" id="hr-model">–</span></div>
+        <div class="row"><span class="muted">always "flat" on the same frames</span><span class="mono" id="hr-base">–</span></div>
+        <canvas id="hr-spark" width="560" height="90" aria-label="Rolling hit rate, model vs always-flat"></canvas>
+        <div class="legend"><span class="sw model"></span>model <span class="sw base"></span>always flat</div>
+        <p class="small muted" id="hr-overall"></p>
+      </section>
+
+      <section>
+        <h2>Hawkes intensities λ(t−) <span class="muted small">events / s</span></h2>
+        <div id="lam-rows"></div>
+        <p class="small muted" id="lam-note">Fitted on each fold's training window only; λ at t uses events strictly before t.</p>
+      </section>
+
+      <section class="small muted foot">
+        <p id="src-note"></p>
+        <p>Keys: space play/pause · ←/→ step · drag to orbit, scroll to zoom.</p>
+      </section>
+    </aside>
+  </div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

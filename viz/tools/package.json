@@ -1,0 +1,8 @@
+{
+  "name": "hawkes-lob-terrain-viz-tools",
+  "private": true,
+  "type": "module",
+  "description": "Records docs/viz.gif from the viz in headless Chrome",
+  "scripts": { "record": "node record.mjs", "smoke": "node smoke.mjs" },
+  "devDependencies": { "puppeteer-core": "^24.0.0" }
+}
