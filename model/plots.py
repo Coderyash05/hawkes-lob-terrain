@@ -41,11 +41,12 @@ def plot_qq(residuals, names, path: Path, log: bool = False, title: str | None =
             r = np.sort(res[i])
             n = r.size
             n_max = max(n_max, n)
-            # evaluate at a fixed probability grid (dense in both tails) instead of every point
-            pp = np.unique(np.concatenate([np.linspace(0.5 / n, 1 - 0.5 / n, 400),
-                                           np.geomspace(0.5 / n, 0.05, 60), 1 - np.geomspace(0.5 / n, 0.05, 60)]))
-            q = stats.expon.ppf(pp)
-            emp = np.quantile(r, pp)
+            # plot actual order statistics, thinned in the body but every point in both tails:
+            # interpolated quantiles past the last few observations invent a smooth tail curve
+            k = np.unique(np.concatenate([np.round(np.linspace(0, n - 1, 400)).astype(int),
+                                          np.arange(min(n, 60)), np.arange(max(0, n - 60), n)]))
+            q = stats.expon.ppf((k + 0.5) / n)
+            emp = r[k]
             ks = stats.kstest(r, "expon").statistic
             ax.plot(q, emp, "o", ms=3, color=c, label=f"{label}  KS D={ks:.3f}" if label else None)
             if not label:
